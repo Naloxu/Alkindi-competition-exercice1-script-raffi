@@ -4,77 +4,88 @@
 #include "inputs.h"
 #include "cursor.h"
 
-static HInputs *hInputsList[5] = {0};
+#define MAX_INPUTS 5
+
+static HInputs *hInputsList[MAX_INPUTS] = {0};
+
+static void processStopListening()
+{
+    for (int i = 0; i < MAX_INPUTS; i++)
+    {
+        HInputs *handle = hInputsList[i];
+        if (!handle) continue;
+
+        if (handle->stopFunction(handle, handle->customParamFunction()))
+            inputs_stopListening(handle);
+    }
+}
+
+static void processCustomFunction()
+{
+    for (int i = 0; i < MAX_INPUTS; i++)
+    {
+        HInputs *handle = hInputsList[i];
+        if (!handle) continue;
+
+        handle->customFunction();
+    }
+}
 
 // Keyboard hook callback function
 LRESULT CALLBACK KeyboardProc(int nCode, WPARAM wParam, LPARAM lParam)
 {
-    if (nCode >= 0 && wParam == WM_KEYDOWN)
+    if (nCode < 0 || wParam != WM_KEYDOWN)
+        return CallNextHookEx(NULL, nCode, wParam, lParam);
+
+    KBDLLHOOKSTRUCT *kbStruct = (KBDLLHOOKSTRUCT *)lParam;
+    switch (kbStruct->vkCode)
     {
-        KBDLLHOOKSTRUCT *kbStruct = (KBDLLHOOKSTRUCT *)lParam;
-        switch (kbStruct->vkCode)
-        {
-        case VK_LEFT:
-            // printf("Left Arrow Pressed\n");
-            cursor_moveLeft();
-            break;
-        case VK_RIGHT:
-            // printf("Right Arrow Pressed\n");
-            cursor_moveRight();
-            break;
-        case VK_UP:
-            // printf("Up Arrow Pressed\n");
-            cursor_moveUp();
-            break;
-        case VK_DOWN:
-            // printf("Down Arrow Pressed\n");
-            cursor_moveDown();
-            break;
-        case 'N':
-            // cursor_leftDown();
-            break;
-        case 'F':
-            for (int i = 0; i < 5; i++)
-            {
-                HInputs *handle = hInputsList[i];
-                if (handle != NULL)
-                {
-                    if (handle->stopFunction(handle, handle->customParamFunction()))
-                    {
-                        inputs_stopListening(handle);
-                    }
-                }
-            }
-            break;
-        case 'G':
-            for (int i = 0; i < 5; i++)
-            {
-                HInputs *handle = hInputsList[i];
-                if (handle != NULL)
-                {
-                    handle->customFunction();
-                }
-            }
-            break;
-        case VK_ESCAPE: // Exit program when ESC is pressed
-            printf("Exiting the program\n");
-            exit(0);
-            break;
-        }
+    case VK_LEFT:
+        // printf("Left Arrow Pressed\n");
+        cursor_moveLeft();
+        break;
+    case VK_RIGHT:
+        // printf("Right Arrow Pressed\n");
+        cursor_moveRight();
+        break;
+    case VK_UP:
+        // printf("Up Arrow Pressed\n");
+        cursor_moveUp();
+        break;
+    case VK_DOWN:
+        // printf("Down Arrow Pressed\n");
+        cursor_moveDown();
+        break;
+    case 'N':
+        // cursor_leftDown();
+        break;
+    case 'F': 
+        processStopListening();
+        break;
+    case 'G':
+        processCustomFunction();
+        break;
+    case VK_ESCAPE: // Exit program when ESC is pressed
+        printf("Exiting the program\n");
+        for (int i = 0; i < MAX_INPUTS; i++)
+            if (hInputsList[i]) hInputsList[i]->isListening = false;
+        PostQuitMessage(0);
+        break;
     }
-    // return CallNextHookEx(NULL, nCode, wParam, lParam);
+    return CallNextHookEx(NULL, nCode, wParam, lParam);
 }
 
 int inputs_INIT(HInputs *hInputs)
 {
     // Put it in a list a static list
-    for (int i = 0; i < 5; i++)
+    for (int i = 0; i < MAX_INPUTS; i++)
     {
-        if (hInputsList[i] == NULL)
+        if (!hInputsList[i]) 
         {
             hInputsList[i] = hInputs;
             break;
         }
+
     }
     // Set the keyboard hook
     hInputs->hHook = SetWindowsHookEx(WH_KEYBOARD_LL, KeyboardProc, GetModuleHandle(NULL), 0);
@@ -96,10 +107,7 @@ int inputs_startListening(HInputs *hInputs)
         TranslateMessage(&hInputs->msg);
         DispatchMessage(&hInputs->msg);
 
-        if (!hInputs->isListening)
-        {
-            return 0;
-        }
+        if (!hInputs->isListening) return 0;
         if (hInputs->error)
         {
             printf("An error occured inside the inputs logic.\n");
@@ -112,6 +120,7 @@ int inputs_startListening(HInputs *hInputs)
 
 void inputs_stopListening(HInputs *hInputs)
 {
+    if (!hInputs) return;
     hInputs->isListening = false;
     PostQuitMessage(0);
     printf("stoped Listening\n");

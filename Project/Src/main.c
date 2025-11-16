@@ -13,16 +13,11 @@ static int stopFunction(HInputs *HInputs, POINT pos)
 {
     for (int i = 0; i < maxPosNumber; i++)
     {
-        if (positions[i].x == 0 && positions[i].y == 0)
-        {
-            positions[i] = pos;
-            printf("new pos added (%d,%d) %d out of %d\n", pos.x, pos.y, i + 1, maxPosNumber);
-            if (i + 1 == maxPosNumber)
-            {
-                return 1;
-            }
-            return 0;
-        }
+        if (positions[i].x != 0 && positions[i].y != 0) continue;
+        positions[i] = pos;
+        printf("new pos added (%d,%d) %d out of %d\n", pos.x, pos.y, i + 1, maxPosNumber);
+        if (i + 1 == maxPosNumber) return 1;
+        return 0;
     }
     return 1;
 }
